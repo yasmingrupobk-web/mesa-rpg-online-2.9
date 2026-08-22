@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mesa RPG Online — Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a12; --bg-card: #12121e; --bg-card-hover: #1a1a2e;
+            --accent: #e94560; --accent-glow: rgba(233, 69, 96, 0.3);
+            --success: #00d9a5; --text: #eaeaea; --text-dim: #888; --border: rgba(255,255,255,0.06);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif;
+            min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+            overflow-x: hidden; overflow-y: auto; position: relative;
+            padding: 24px 16px;
+        }
+        .particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+        .particle { position: absolute; width: 3px; height: 3px; background: var(--accent); border-radius: 50%; opacity: 0.3; animation: float 8s ease-in-out infinite; }
+        @keyframes float { 0%,100%{transform:translateY(0)scale(1);opacity:0.2;} 50%{transform:translateY(-40px)scale(1.5);opacity:0.5;} }
+        .login-container { position: relative; z-index: 1; background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 32px 28px; width: 100%; max-width: 440px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); margin: auto; }
+        .logo { text-align: center; margin-bottom: 28px; }
+        .logo h1 { font-family: 'Cinzel', serif; font-size: 28px; color: var(--accent); text-shadow: 0 0 20px var(--accent-glow); letter-spacing: 3px; }
+        .logo p { color: var(--text-dim); font-size: 12px; margin-top: 6px; }
+        .role-selector { display: flex; gap: 10px; margin-bottom: 20px; }
+        .role-btn { flex: 1; padding: 14px; background: transparent; border: 2px solid var(--border); border-radius: 12px; color: var(--text-dim); cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.3s; text-align: center; }
+        .role-btn:hover { border-color: var(--accent); color: var(--text); }
+        .role-btn.active { border-color: var(--accent); background: rgba(233,69,96,0.1); color: var(--accent); box-shadow: 0 0 20px var(--accent-glow); }
+        .role-btn .icon { font-size: 24px; display: block; margin-bottom: 4px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+        .form-group input, .form-group select { width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; outline: none; transition: all 0.3s; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+        .room-code-hint { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+        .btn-enter { width: 100%; padding: 16px; background: linear-gradient(135deg, var(--accent), #c73e54); border: none; border-radius: 12px; color: white; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.3s; text-transform: uppercase; letter-spacing: 2px; margin-top: 8px; }
+        .btn-enter:hover { transform: translateY(-2px); box-shadow: 0 10px 30px var(--accent-glow); }
+        .error-msg { color: var(--accent); font-size: 12px; text-align: center; margin-top: 10px; display: none; }
+        .info-box { margin-top: 16px; padding: 12px; background: rgba(0,217,165,0.05); border: 1px solid rgba(0,217,165,0.15); border-radius: 10px; font-size: 12px; color: var(--text-dim); text-align: center; line-height: 1.6; }
+        .info-box strong { color: var(--success); }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    <div class="login-container">
+        <div class="logo">
+            <h1>⚔️ MESA RPG</h1>
+            <p>Dados 3D, videochamada e sincronização em tempo real</p>
+        </div>
+        <div class="role-selector">
+            <button class="role-btn active" data-role="narrador" onclick="selectRole('narrador')">
+                <span class="icon">🎭</span>Narrador
+            </button>
+            <button class="role-btn" data-role="jogador" onclick="selectRole('jogador')">
+                <span class="icon">🧙</span>Jogador
+            </button>
+        </div>
+        <div class="form-group">
+            <label>Seu Nome</label>
+            <input type="text" id="playerName" placeholder="Como quer ser chamado?">
+        </div>
+        <div class="form-group" id="campaignGroup">
+            <label>Nome da Campanha / Sala</label>
+            <input type="text" id="campaignName" placeholder="Ex: Crônicas de São Paulo">
+            <div class="room-code-hint">Este nome identifica a sala. Para entrar, o jogador precisa saber exatamente o nome e a senha.</div>
+        </div>
+        <div class="form-group" id="passwordGroup">
+            <label>Senha da Campanha</label>
+            <input type="password" id="roomPassword" placeholder="Senha de acesso">
+        </div>
+        <div class="form-group" id="systemGroup">
+            <label>Sistema da Campanha</label>
+            <select id="rpgSystem">
+                <option value="lobisomem">🐺 Lobisomem: O Apocalipse</option>
+                <option value="vampiro">🧛 Vampiro: A Máscara V5</option>
+                <option value="vampirov6">🩸 Vampiro: A Máscara V6 — Alpha</option>
+                <option value="dnd">⚔️ Dungeons & Dragons 5E</option>
+                <option value="changeling">🦋 Changeling: O Sonhar — C20</option>
+            </select>
+            <div class="room-code-hint">O sistema faz parte da identificação da campanha. O mesmo nome pode existir em sistemas diferentes.</div>
+        </div>
+        <button class="btn-enter" onclick="enterRoom()">🚪 Entrar na Mesa</button>
+        <div class="error-msg" id="errorMsg"></div>
+        <div class="info-box" id="narradorInfo">
+            <strong>🎭 Narrador:</strong> Dê um nome à campanha, escolha o sistema e defina a senha.<br>Os jogadores entram usando o mesmo sistema, nome da campanha e senha.
+        </div>
+        <div class="info-box" id="jogadorInfo" style="display:none;">
+            <strong>🧙 Jogador:</strong> Peça ao Narrador o sistema, o nome exato da campanha e a senha.<br>Seu Nome de Jogador recupera sua ficha salva somente nessa combinação.
+        </div>
+    </div>
+    <script>
+        let selectedRole = 'narrador';
+        const particles = document.getElementById('particles');
+        for (let i = 0; i < 30; i++) {
+            const p = document.createElement('div'); p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%'; p.style.top = Math.random() * 100 + '%';
+            p.style.animationDelay = Math.random() * 8 + 's'; p.style.animationDuration = (6 + Math.random() * 6) + 's';
+            particles.appendChild(p);
+        }
+        function campaignStorageKey(value,system=''){
+            const key=String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+            return String(system||document.getElementById('rpgSystem')?.value||'')+'|'+key;
+        }
+        function selectRole(role) {
+            selectedRole = role;
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`[data-role="${role}"]`).classList.add('active');
+            document.getElementById('narradorInfo').style.display = role === 'narrador' ? 'block' : 'none';
+            document.getElementById('jogadorInfo').style.display = role === 'jogador' ? 'block' : 'none';
+            document.getElementById('systemGroup').style.display = 'block';
+        }
+        async function enterRoom() {
+            const name = document.getElementById('playerName').value.trim();
+            const password = document.getElementById('roomPassword').value.trim();
+            const system = document.getElementById('rpgSystem').value;
+            const campaignName = document.getElementById('campaignName').value.trim();
+            const error = document.getElementById('errorMsg');
+            const enterBtn = document.querySelector('.btn-enter');
+            error.style.display='none';
+            if (!name) { error.textContent = '❌ Digite seu Nome de Jogador!'; error.style.display = 'block'; return; }
+            if (!campaignName) { error.textContent = '❌ Digite o nome da campanha!'; error.style.display = 'block'; return; }
+            if (campaignName.length < 3) { error.textContent = '❌ O nome da campanha deve ter ao menos 3 caracteres.'; error.style.display = 'block'; return; }
+            if (!password) { error.textContent = '❌ Digite a senha da campanha!'; error.style.display = 'block'; return; }
+
+            let mediaPermissionGranted = false;
+            if (enterBtn) { enterBtn.disabled = true; enterBtn.textContent = '🎥 Preparando câmera e microfone...'; }
+            if (navigator.mediaDevices?.getUserMedia) {
+                try {
+                    const preflight = await navigator.mediaDevices.getUserMedia({
+                        video: { width:{ideal:640}, height:{ideal:360}, frameRate:{ideal:24,max:30}, facingMode:'user' },
+                        audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+                    });
+                    preflight.getTracks().forEach(t => t.stop());
+                    mediaPermissionGranted = true;
+                } catch (mediaErr) {
+                    console.warn('Permissão de câmera/microfone não concedida no login:', mediaErr);
+                }
+            }
+            try {
+                const remembered=JSON.parse(localStorage.getItem('rpgPlayerNameByCampaign')||'{}')||{};
+                remembered[campaignStorageKey(campaignName,system)]=name;
+                localStorage.setItem('rpgPlayerNameByCampaign',JSON.stringify(remembered));
+            } catch(_) {}
+            const roomData = {
+                role: selectedRole,
+                name,
+                password,
+                system,
+                campaignName,
+                roomName: campaignName,
+                room: null,
+                autoMedia: true,
+                mediaPermissionGranted,
+                timestamp: Date.now()
+            };
+            localStorage.setItem('rpgRoomData', JSON.stringify(roomData));
+            window.location.href = 'mesa.html';
+        }
+        function restoreRememberedPlayer(){
+            const campaign=document.getElementById('campaignName').value.trim();
+            if(!campaign) return;
+            try{
+                const remembered=JSON.parse(localStorage.getItem('rpgPlayerNameByCampaign')||'{}')||{};
+                const saved=remembered[campaignStorageKey(campaign,document.getElementById('rpgSystem')?.value)];
+                if(saved) document.getElementById('playerName').value=saved;
+            }catch(_){}
+        }
+        document.getElementById('campaignName').addEventListener('change',restoreRememberedPlayer);
+        document.getElementById('campaignName').addEventListener('blur',restoreRememberedPlayer);
+        document.getElementById('rpgSystem').addEventListener('change',restoreRememberedPlayer);
+        document.getElementById('playerName').value='';
+        try{ const previousError=sessionStorage.getItem('rpgLoginError'); if(previousError){ const e=document.getElementById('errorMsg'); e.textContent='❌ '+previousError; e.style.display='block'; sessionStorage.removeItem('rpgLoginError'); } }catch(_){}
+        selectRole('narrador');
+    </script>
+</body>
+</html>

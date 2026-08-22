@@ -1,0 +1,5 @@
+.runtime/
+runtime-data/
+*.bak
+node_modules/
+.env

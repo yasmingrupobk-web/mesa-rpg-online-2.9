@@ -1,0 +1,9 @@
+node_modules
+npm-debug.log*
+.runtime
+runtime-data
+.git
+.gitignore
+*.zip
+*.bak
+.DS_Store
