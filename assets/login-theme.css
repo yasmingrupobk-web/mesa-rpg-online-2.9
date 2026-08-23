@@ -1,0 +1,55 @@
+:root{
+  --rpg-accent:#e94560;
+  --rpg-accent-2:#8d2740;
+  --rpg-gold:#d9b56d;
+  --rpg-panel:rgba(12,12,24,.82);
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:
+    linear-gradient(90deg,rgba(5,5,12,.92),rgba(5,5,12,.5) 48%,rgba(5,5,12,.76)),
+    linear-gradient(180deg,rgba(5,5,12,.12),#07070f 95%),
+    url('/assets/dark-fantasy-hero.svg') center/cover no-repeat;
+  z-index:0;
+}
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:0;
+  background-image:radial-gradient(circle at 20% 15%,rgba(233,69,96,.12),transparent 24%),radial-gradient(circle at 82% 24%,rgba(217,181,109,.06),transparent 18%);
+}
+.login-container{
+  max-width:470px!important;
+  background:linear-gradient(180deg,rgba(18,18,32,.88),rgba(9,9,18,.9))!important;
+  border:1px solid rgba(233,69,96,.18)!important;
+  box-shadow:0 35px 100px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.025) inset!important;
+  backdrop-filter:blur(16px);
+}
+.login-container::before{
+  content:"";
+  display:block;
+  width:76px;
+  height:3px;
+  margin:-12px auto 20px;
+  border-radius:999px;
+  background:linear-gradient(90deg,transparent,var(--rpg-accent),transparent);
+  box-shadow:0 0 18px rgba(233,69,96,.5);
+}
+.logo h1{font-size:30px!important;letter-spacing:4px!important}
+.logo p{font-size:11px!important;letter-spacing:.5px;line-height:1.5}
+.role-btn{background:rgba(8,8,16,.46)!important;backdrop-filter:blur(8px)}
+.role-btn.active{box-shadow:0 0 24px rgba(233,69,96,.2),inset 0 0 20px rgba(233,69,96,.04)!important}
+.form-group input,.form-group select{background:rgba(6,6,14,.72)!important;border-color:rgba(255,255,255,.1)!important}
+.form-group label{color:#b8afbd!important}
+.btn-enter{box-shadow:0 12px 30px rgba(233,69,96,.2);position:relative;overflow:hidden}
+.btn-enter::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.16),transparent 80%);transform:translateX(-120%);transition:transform .55s ease}
+.btn-enter:hover::after{transform:translateX(120%)}
+.info-box{background:rgba(6,8,14,.5)!important;border-color:rgba(217,181,109,.13)!important}
+@media(max-width:700px){
+  body::before{background-position:68% center}
+  .login-container{max-width:430px!important}
+}
