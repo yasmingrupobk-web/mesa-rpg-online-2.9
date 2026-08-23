@@ -477,7 +477,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('webrtc-reset-request', (data) => {
-        if (data && data.target) {
+        if (data?.target && currentRoomId && currentEndpoint && rooms[currentRoomId]?.players?.[data.target] && data.target !== socket.id) {
             socket.to(data.target).emit('webrtc-reset-request', { from: socket.id, reason: data.reason });
         }
     });
@@ -693,6 +693,8 @@ io.on('connection', (socket) => {
         if (!currentRoomId || !rooms[currentRoomId] || !currentEndpoint) return;
         const room = rooms[currentRoomId];
         const { socketId } = data;
+        const selectedEndpoint = room.players[socketId];
+        if (!selectedEndpoint || selectedEndpoint.ownerKey !== currentEndpoint.ownerKey) return;
         room.mediaSources[currentEndpoint.ownerKey] = socketId;
         const endpoints = Object.values(room.players).filter(p => p.ownerKey === currentEndpoint.ownerKey);
         io.to(currentRoomId).emit('media-source-selected', {
@@ -856,10 +858,16 @@ io.on('connection', (socket) => {
     });
 
     // WebRTC Signaling
-    socket.on('webrtc-offer', (data) => socket.to(data.target).emit('webrtc-offer', { from: socket.id, offer: data.offer }));
-    socket.on('webrtc-answer', (data) => socket.to(data.target).emit('webrtc-answer', { from: socket.id, answer: data.answer }));
-    socket.on('webrtc-ice', (data) => socket.to(data.target).emit('webrtc-ice', { from: socket.id, candidate: data.candidate }));
-    socket.on('webrtc-reconnect-request', (data) => socket.to(data.target).emit('webrtc-reconnect-request', { from: socket.id }));
+    const relayToRoomPeer = (event, data, payload) => {
+        if (!currentRoomId || !currentEndpoint || !data?.target) return;
+        const room = rooms[currentRoomId];
+        if (!room?.players?.[data.target] || data.target === socket.id) return;
+        socket.to(data.target).emit(event, payload);
+    };
+    socket.on('webrtc-offer', (data) => relayToRoomPeer('webrtc-offer', data, { from: socket.id, offer: data.offer }));
+    socket.on('webrtc-answer', (data) => relayToRoomPeer('webrtc-answer', data, { from: socket.id, answer: data.answer }));
+    socket.on('webrtc-ice', (data) => relayToRoomPeer('webrtc-ice', data, { from: socket.id, candidate: data.candidate }));
+    socket.on('webrtc-reconnect-request', (data) => relayToRoomPeer('webrtc-reconnect-request', data, { from: socket.id }));
 
     // Desconexão
     socket.on('disconnect', () => {

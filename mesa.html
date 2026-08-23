@@ -1128,7 +1128,7 @@ const state = {
     socket: null, socketId: null,
     players: {},
     localStream: null, screenStream: null,
-    peerConnections: {}, remoteStreams: {}, remoteScreenStreams: {}, logicalStreams:{}, logicalScreenStreams:{}, mediaSources:{}, cameraOrder:[], cameraNumberHidden:[], pendingIce: {}, peerReconnectTimers: {}, peerHealthTimer:null, peerStatsTimer:null, callReady:false, peerRestartAt:{},
+    peerConnections: {}, remoteStreams: {}, remoteScreenStreams: {}, logicalStreams:{}, logicalScreenStreams:{}, logicalAudioStreams:{}, remoteAudioElements:{}, mediaSources:{}, cameraOrder:[], cameraNumberHidden:[], pendingIce: {}, peerReconnectTimers: {}, peerHealthTimer:null, peerStatsTimer:null, callReady:false, peerRestartAt:{},
     isCameraOn: false, isMicOn: false, isScreenSharing: false,
     musicTracks: [], currentTrack: null, isLooping: true, sfxTracks:[], sfxState:{trackId:null,playing:false,loop:false},
     sheets: {},
@@ -1435,7 +1435,12 @@ function initSocket() {
         delete state.players[userId];
         delete state.peerRestartAt[userId];
         closePeerConnection(userId);
-        if(!info.ownerStillOnline && info.ownerKey) delete state.logicalStreams[info.ownerKey];
+        if(!info.ownerStillOnline && info.ownerKey){
+            delete state.logicalStreams[info.ownerKey];
+            delete state.logicalAudioStreams[info.ownerKey];
+            const audio=state.remoteAudioElements[info.ownerKey];
+            if(audio){ try{audio.pause();audio.srcObject=null;audio.remove();}catch(_){} delete state.remoteAudioElements[info.ownerKey]; }
+        }
         renderVideoLayout();
         if(!info.ownerStillOnline) addChatMessage('Sistema', `👋 ${name} saiu da sala.`, 'system');
         else addChatMessage('Sistema', `📱 Um aparelho de ${name} foi desconectado.`, 'system');
@@ -1629,10 +1634,11 @@ async function unlockAllMediaPlayback(){
     let ok=true;
     for(const el of document.querySelectorAll('video,audio')){
         if(el === document.getElementById('audioPlayer') && !state.pendingMusicState && el.paused) continue;
+        if(!el.srcObject && !el.currentSrc && !el.getAttribute('src')) continue;
         try{ await el.play(); }catch(_){ ok=false; }
     }
     if(state.pendingMusicState) await applyMusicState(state.pendingMusicState, true);
-    if(ok || !state.pendingMusicState) hideMediaGate();
+    if(ok) hideMediaGate(); else showMediaGate();
 }
 async function activateMediaFromUser(){
     if(isThisDeviceMediaSource()){
@@ -2007,7 +2013,7 @@ function createPeerConnection(targetId,initiator=false){
         },delay);
     };
     pc.onconnectionstatechange=()=>{
-        if(pc.connectionState==='connected'){ clearTimeout(state.peerReconnectTimers[targetId]); hideMediaGate(); }
+        if(pc.connectionState==='connected') clearTimeout(state.peerReconnectTimers[targetId]);
         else if(pc.connectionState==='disconnected') scheduleReconnect(3200);
         else if(pc.connectionState==='failed') scheduleReconnect(450);
     };
@@ -2050,7 +2056,11 @@ async function handleWebRTCAnswer(from,answer){
 async function handleWebRTCIce(from,candidate){
     if(!candidate) return;
     const pc=state.peerConnections[from];
-    if(!pc || !pc.remoteDescription){ (state.pendingIce[from] ||= []).push(candidate); return; }
+    if(!pc || !pc.remoteDescription){
+        const queue=(state.pendingIce[from] ||= []);
+        if(queue.length<256) queue.push(candidate);
+        return;
+    }
     try{ await pc.addIceCandidate(candidate); }catch(err){console.warn('ICE:',err);}
 }
 async function flushPendingIce(id){
@@ -2143,7 +2153,9 @@ function stopPeerHealthMonitor(){
 
 function closePeerConnection(id){
     const pc=state.peerConnections[id]; if(pc){try{pc.close();}catch(_){} delete state.peerConnections[id];}
-    delete state.pendingIce[id]; delete state.remoteStreams[id]; clearTimeout(state.peerReconnectTimers[id]); delete state.peerReconnectTimers[id];
+    const player=state.players[id], ownerKey=player?logicalKeyForPlayer(player):'';
+    delete state.pendingIce[id]; delete state.remoteStreams[id]; delete state.remoteScreenStreams[id]; clearTimeout(state.peerReconnectTimers[id]); delete state.peerReconnectTimers[id];
+    if(ownerKey){ setTimeout(()=>{attachLogicalMedia(ownerKey);attachLogicalScreenMedia(ownerKey);},0); }
     renderVideoLayout();
 }
 async function tryPlayMedia(el){
@@ -2217,7 +2229,9 @@ function preferredTrackForOwner(ownerKey,kind){
     const selectedId=state.mediaSources?.[ownerKey];
     if(selectedId){
         const selected=candidates.find(c=>c.p.id===selectedId);
-        return selected?.track || null;
+        // A seleção da fonte chega pelo Socket.IO e as faixas pelo WebRTC. Em redes
+        // móveis elas podem chegar fora de ordem; não apague uma faixa válida nesse intervalo.
+        if(selected?.track) return selected.track;
     }
     candidates.sort((a,b)=>b.score-a.score);
     return candidates[0]?.track || null;
@@ -2235,6 +2249,35 @@ function streamForLogicalPlayer(ownerKey){
     return result;
 }
 
+function streamForLogicalAudio(ownerKey){
+    const result=state.logicalAudioStreams[ownerKey] || new MediaStream();
+    state.logicalAudioStreams[ownerKey]=result;
+    const selectedSourceId=state.mediaSources?.[ownerKey] || null;
+    const sourceIsThisDevice=ownerKey===state.ownerKey && (!selectedSourceId || selectedSourceId===state.socketId);
+    const audioTrack=sourceIsThisDevice ? null : preferredTrackForOwner(ownerKey,'audio');
+    const desired=audioTrack?[audioTrack]:[], desiredIds=new Set(desired.map(t=>t.id));
+    result.getTracks().forEach(t=>{ if(!desiredIds.has(t.id)) result.removeTrack(t); });
+    desired.forEach(t=>{ if(!result.getTracks().some(x=>x.id===t.id)) result.addTrack(t); });
+    return result;
+}
+function remoteAudioElement(ownerKey){
+    let audio=state.remoteAudioElements[ownerKey];
+    if(audio?.isConnected) return audio;
+    audio=document.createElement('audio');
+    audio.autoplay=true; audio.playsInline=true; audio.preload='auto';
+    audio.dataset.remoteOwner=ownerKey; audio.style.display='none';
+    document.body.appendChild(audio); state.remoteAudioElements[ownerKey]=audio;
+    return audio;
+}
+async function attachLogicalAudio(ownerKey){
+    const audio=remoteAudioElement(ownerKey), stream=streamForLogicalAudio(ownerKey);
+    const hasAudio=stream.getAudioTracks().some(t=>t.readyState==='live');
+    if(audio.srcObject!==stream) audio.srcObject=stream;
+    audio.muted=false;
+    if(hasAudio) await tryPlayMedia(audio);
+    else { try{audio.pause();}catch(_){} }
+}
+
 async function attachLogicalMedia(ownerKey){
     const groups=logicalPlayerGroups(), group=groups.find(g=>g.ownerKey===ownerKey); if(!group)return;
     const isNarrator=group.role==='narrador';
@@ -2246,7 +2289,9 @@ async function attachLogicalMedia(ownerKey){
     const stream=streamForLogicalPlayer(ownerKey), hasVideo=stream.getVideoTracks().some(t=>t.readyState==='live'), hasAudio=stream.getAudioTracks().some(t=>t.readyState==='live');
     const selectedSourceId=state.mediaSources?.[ownerKey] || null;
     const sourceIsThisDevice=ownerKey===state.ownerKey && (!selectedSourceId || selectedSourceId===state.socketId);
-    video.srcObject=stream; video.muted = sourceIsThisDevice;
+    // Reproduzir voz em um <audio> dedicado é mais confiável no Safari/iOS e evita
+    // que uma nova renderização do card interrompa o áudio remoto.
+    video.srcObject=stream; video.muted=true;
     let mirrorSelf=false;
     if(sourceIsThisDevice && !state.isScreenSharing){
         try{
@@ -2259,7 +2304,8 @@ async function attachLogicalMedia(ownerKey){
     video.style.display=hasVideo?'block':'none';
     if(placeholder)placeholder.style.display=hasVideo?'none':'block';
     if(noCam)noCam.style.display=hasVideo?'none':'block';
-    if(hasVideo||hasAudio) tryPlayMedia(video);
+    if(hasVideo) tryPlayMedia(video);
+    if(hasAudio || state.logicalAudioStreams[ownerKey]) attachLogicalAudio(ownerKey);
 }
 function attachRemoteVideo(id,stream){
     const player=state.players[id]; if(!player||!stream)return;
