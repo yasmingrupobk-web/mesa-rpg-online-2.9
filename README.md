@@ -68,3 +68,7 @@ ROOMS_DATA_FILE=/var/data/mesa-rpg/rooms.json
 ```
 
 Para voz/vídeo em 4G/5G, CGNAT, Wi-Fi corporativo e NAT restritivo, configure um servidor **TURN**. O Northflank hospeda o servidor HTTP/Socket.IO de signaling; a mídia WebRTC continua peer-to-peer ou passa pelo TURN quando necessário.
+
+## Teste pelo computador com Cloudflare Tunnel
+
+Para usar este computador como servidor temporário e permitir testes externos sem Cloudflare Pages, consulte [TESTE-CLOUDFLARE-TUNNEL.md](TESTE-CLOUDFLARE-TUNNEL.md). Há atalhos para Windows que iniciam o servidor local e um Quick Tunnel sem abrir portas no roteador.

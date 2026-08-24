@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "start:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-local-server.ps1",
+    "tunnel:quick": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-cloudflare-tunnel.ps1"
   },
   "dependencies": {
     "express": "^4.18.2",
